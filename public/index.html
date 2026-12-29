@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Shovel Panic — one island, one chest, everyone digging</title>
+<meta name="description" content="Free multiplayer browser treasure hunt. One island, one buried chest, everyone digs at the same time. Warm/cold meter, clues every minute, rounds end in minutes. No sign-up.">
+<meta property="og:title" content="Shovel Panic — one island, one chest, everyone digging">
+<meta property="og:description" content="Free multiplayer treasure hunt in your browser. Shared holes, warm/cold meter, a winner every few minutes. No sign-up, just dig.">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#0b2e4f;color:#fff;overflow-x:hidden}
+header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:10px 14px;background:#082238}
+h1{font-size:22px;letter-spacing:.5px} h1 span{color:#ffd23f}
+.pill{background:#123c63;border:1px solid #2a5d8f;border-radius:999px;padding:5px 12px;font-size:14px;font-weight:600}
+.pill b{color:#ffd23f}
+#sponsor{width:100%;text-align:center;padding:8px 12px;background:#3a2c00;color:#ffe9a8;font-size:14px}
+#sponsor a{color:#ffd23f;font-weight:700}
+#wrap{display:flex;flex-wrap:wrap;gap:10px;padding:10px;justify-content:center}
+#gameBox{position:relative;flex:1 1 640px;max-width:980px}
+canvas{width:100%;height:auto;display:block;border-radius:14px;box-shadow:0 8px 30px rgba(0,0,0,.45);touch-action:none;background:#1273b8}
+#heatBox{margin-top:8px;background:#082238;border-radius:12px;padding:10px 12px}
+#heatBar{height:16px;border-radius:999px;background:linear-gradient(90deg,#2e9bff,#37e08b,#ffd23f,#ff7a1a,#ff2e2e);position:relative;overflow:hidden}
+#heatFill{position:absolute;right:0;top:0;bottom:0;background:#0b2e4f;opacity:.88;transition:width .35s}
+#heatLabel{font-weight:800;font-size:17px;margin-top:6px}
+#clue{color:#ffe9a8;font-size:14px;margin-top:2px;min-height:18px}
+aside{flex:0 1 280px;min-width:240px;display:flex;flex-direction:column;gap:10px}
+.card{background:#082238;border:1px solid #174a75;border-radius:12px;padding:12px}
+.card h2{font-size:15px;margin-bottom:8px;color:#ffd23f}
+.card p,.card li{font-size:14px;line-height:1.45;color:#d8ecff}
+.card ul{padding-left:18px}
+#board div{display:flex;justify-content:space-between;font-size:14px;padding:3px 0;border-bottom:1px dashed #174a75}
+button{cursor:pointer;border:0;border-radius:10px;padding:10px 14px;font-weight:700;font-size:15px;background:#ffd23f;color:#222}
+button:active{transform:scale(.97)}
+.share{display:flex;flex-wrap:wrap;gap:6px}
+.share button,.share a{flex:1 1 45%;text-align:center;text-decoration:none;background:#123c63;color:#fff;border-radius:10px;padding:9px 6px;font-weight:700;font-size:14px;border:0;cursor:pointer}
+#join{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(4,25,45,.72);border-radius:14px;z-index:5}
+#joinBox{background:#fff;color:#123;border-radius:16px;padding:22px;max-width:340px;width:90%;text-align:center;box-shadow:0 12px 40px rgba(0,0,0,.5)}
+#joinBox h2{font-size:24px;margin-bottom:6px}#joinBox p{font-size:14px;color:#456;margin-bottom:12px;line-height:1.4}
+#joinBox input{width:100%;padding:12px;font-size:17px;border:2px solid #cbd8e4;border-radius:10px;margin-bottom:10px;text-align:center}
+#joinBox button{width:100%;font-size:18px;padding:13px}
+#winBanner{position:absolute;left:50%;top:16px;transform:translateX(-50%);z-index:6;background:#ffd23f;color:#222;font-weight:900;font-size:clamp(16px,3.4vw,26px);padding:12px 20px;border-radius:14px;display:none;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.5);max-width:92%}
+#controls{position:absolute;inset:auto 0 0 0;display:none;justify-content:space-between;align-items:flex-end;padding:14px;z-index:4;pointer-events:none}
+#stick{width:118px;height:118px;border-radius:50%;background:rgba(255,255,255,.16);border:2px solid rgba(255,255,255,.4);position:relative;pointer-events:auto;touch-action:none}
+#nub{width:50px;height:50px;border-radius:50%;background:rgba(255,255,255,.75);position:absolute;left:34px;top:34px}
+#digBtn{width:96px;height:96px;border-radius:50%;font-size:19px;pointer-events:auto;background:#ff7a1a;color:#fff;box-shadow:0 6px 18px rgba(0,0,0,.4)}
+@media(pointer:coarse){#controls{display:flex}}
+footer{text-align:center;padding:14px;font-size:13px;color:#9fc6e8}
+footer a{color:#ffd23f}
+</style>
+</head>
+<body>
+<header>
+  <h1>⛏️ SHOVEL <span>PANIC</span></h1>
+  <div style="display:flex;gap:6px;flex-wrap:wrap">
+    <div class="pill">🟢 <b id="online">–</b> digging now</div>
+    <div class="pill">Round <b id="round">–</b></div>
+    <div class="pill">⏱ <b id="timer">0:00</b></div>
+    <div class="pill">🕳 <b id="digs">0</b> holes</div>
+  </div>
+</header>
+<div id="sponsor">🏆 This round is for <b>points &amp; glory</b> — no cash prize is being promised. <b>Your brand can hide the next chest:</b> sponsor a round, get the banner + winner shout-out. <a id="sponsorLink" href="#" target="_blank" rel="noopener">Sponsor a chest →</a></div>
+
+<div id="wrap">
+  <div id="gameBox">
+    <canvas id="cv" width="1600" height="1000"></canvas>
+    <div id="winBanner"></div>
+    <div id="controls"><div id="stick"><div id="nub"></div></div><button id="digBtn">DIG!</button></div>
+    <div id="join"><div id="joinBox">
+      <h2>⛏️ Shovel Panic</h2>
+      <p>One island. One buried chest. Everyone digs at the same time — every hole is visible to all. Follow the warm/cold meter, use the clues, find it first.</p>
+      <input id="nameInput" maxlength="16" placeholder="Your digger name" autocomplete="off">
+      <button id="joinBtn">Start digging</button>
+      <p style="margin:10px 0 0;font-size:12px">Free · no sign-up · no download<br>WASD / arrows to move · SPACE or click to dig · touch stick on phone</p>
+    </div></div>
+    <div id="heatBox">
+      <div id="heatBar"><div id="heatFill" style="width:100%"></div></div>
+      <div id="heatLabel">Dig anywhere — the meter tells you how close you are.</div>
+      <div id="clue"></div>
+    </div>
+  </div>
+  <aside>
+    <div class="card"><h2>🏆 Leaderboard (this session)</h2><div id="board"><p>No diggers yet. Be the first.</p></div></div>
+    <div class="card"><h2>📣 Bring rivals</h2>
+      <div class="share">
+        <button id="copyBtn">Copy link</button>
+        <a id="shareX" target="_blank" rel="noopener">Post on X</a>
+        <a id="shareWa" target="_blank" rel="noopener">WhatsApp</a>
+        <a id="shareTg" target="_blank" rel="noopener">Telegram</a>
+      </div>
+      <p style="margin-top:8px">More diggers = faster rounds = more panic. Share your win when you strike gold.</p>
+    </div>
+    <div class="card"><h2>🎯 How to play</h2><ul>
+      <li>Move with <b>WASD / arrows</b>, mouse, or the touch stick.</li>
+      <li>Dig with <b>SPACE</b>, click near you, or the DIG button.</li>
+      <li>Every dig reads the meter: <b>Freezing → BURNING</b>.</li>
+      <li>A new clue drops every ~minute. Rounds end in minutes, not hours.</li>
+      <li>First shovel on the chest wins the round. New chest buries itself seconds later.</li>
+    </ul></div>
+    <div class="card"><h2>💰 About prizes — honestly</h2>
+      <p id="prizeText">Right now rounds are for points and glory. We will never promise cash we don't have. When a sponsor pays to hide a chest, that round's banner will say exactly who sponsored it and what the prize is — before you dig.</p>
+    </div>
+  </aside>
+</div>
+<footer>Shovel Panic — an original little browser game. Holes, online count and winners are real, live from the server. <a id="repoLink" href="#" target="_blank" rel="noopener">Open source on GitHub</a></footer>
+
+<script>
+const REPO='https://github.com/Destro82d/shovel-panic';
+document.getElementById('repoLink').href=REPO;
+document.getElementById('sponsorLink').href=REPO+'/issues/new?title=Sponsor%20a%20chest&body=Brand%3A%0APrize%20you%20want%20to%20offer%3A%0ARound%20length%2Fdate%3A';
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+const W=1600,H=1000,CX=800,CY=500,RX=720,RY=420;
+let me=null,players=new Map(),holes=[],startedAt=Date.now(),winner=null,chestReveal=null,particles=[];
+const keys={};let joy={x:0,y:0},lastDigAt=0,lastPosSent=0;
+// deterministic decor
+const trees=[];let seed=42;const rnd=()=>{seed=(seed*1103515245+12345)%2147483648;return seed/2147483648};
+for(let i=0;i<70;i++){const a=rnd()*Math.PI*2,r=Math.sqrt(rnd())*.92;trees.push({x:CX+Math.cos(a)*RX*r,y:CY+Math.sin(a)*RY*r,s:.7+rnd()*.8});}
+const rocks=[];for(let i=0;i<26;i++){const a=rnd()*Math.PI*2,r=Math.sqrt(rnd())*.95;rocks.push({x:CX+Math.cos(a)*RX*r,y:CY+Math.sin(a)*RY*r,s:6+rnd()*12});}
+
+function draw(){
+  ctx.fillStyle='#1273b8';ctx.fillRect(0,0,W,H);
+  ctx.fillStyle='rgba(255,255,255,.14)';
+  for(let i=0;i<26;i++){const y=(i*83+((Date.now()/40+i*37)%60))%H;ctx.beginPath();ctx.ellipse((i*211)%W,y,42,6,0,0,7);ctx.fill();}
+  ctx.beginPath();ctx.ellipse(CX,CY,RX+26,RY+26,0,0,7);ctx.fillStyle='#f2d492';ctx.fill();
+  ctx.beginPath();ctx.ellipse(CX,CY,RX,RY,0,0,7);ctx.fillStyle='#63b455';ctx.fill();
+  ctx.beginPath();ctx.ellipse(CX-140,CY-70,RX*.62,RY*.6,0,0,7);ctx.fillStyle='#6fc25e';ctx.fill();
+  for(const r of rocks){ctx.fillStyle='#9aa5ad';ctx.beginPath();ctx.ellipse(r.x,r.y,r.s,r.s*.7,0,0,7);ctx.fill();}
+  for(const h of holes){ctx.fillStyle='#5b3a1e';ctx.beginPath();ctx.ellipse(h.x,h.y,17,11,0,0,7);ctx.fill();
+    ctx.fillStyle='#33200f';ctx.beginPath();ctx.ellipse(h.x,h.y,11,7,0,0,7);ctx.fill();
+    ctx.fillStyle='#8a5a2b';ctx.beginPath();ctx.ellipse(h.x+16,h.y+8,9,5,0,0,7);ctx.fill();}
+  for(const t of trees){ctx.fillStyle='#6b4423';ctx.fillRect(t.x-3*t.s,t.y,6*t.s,14*t.s);
+    ctx.fillStyle='#2e7d32';ctx.beginPath();ctx.arc(t.x,t.y-8*t.s,17*t.s,0,7);ctx.fill();
+    ctx.fillStyle='#388e3c';ctx.beginPath();ctx.arc(t.x-9*t.s,t.y-2*t.s,12*t.s,0,7);ctx.fill();}
+  if(chestReveal){const c=chestReveal;ctx.font='54px serif';ctx.textAlign='center';ctx.fillText('🧰',c.x,c.y+18);
+    ctx.strokeStyle='#ffd23f';ctx.lineWidth=5;ctx.beginPath();ctx.arc(c.x,c.y,44+Math.sin(Date.now()/150)*7,0,7);ctx.stroke();}
+  for(const p of players.values()){if(me&&p.id===me.id)continue;drawDigger(p,false);}
+  if(me)drawDigger(me,true);
+  particles=particles.filter(p=>p.life>0);
+  for(const p of particles){p.x+=p.vx;p.y+=p.vy;p.vy+=.25;p.life--;ctx.fillStyle=p.c;ctx.fillRect(p.x,p.y,6,6);}
+  requestAnimationFrame(draw);
+}
+function drawDigger(p,isMe){
+  ctx.fillStyle='rgba(0,0,0,.25)';ctx.beginPath();ctx.ellipse(p.x,p.y+16,16,6,0,0,7);ctx.fill();
+  ctx.fillStyle=p.color;ctx.beginPath();ctx.arc(p.x,p.y,16,0,7);ctx.fill();
+  ctx.lineWidth=isMe?4:2;ctx.strokeStyle=isMe?'#fff':'rgba(0,0,0,.35)';ctx.stroke();
+  ctx.font='17px serif';ctx.textAlign='center';ctx.fillText('⛏️',p.x+15,p.y+6);
+  ctx.font='bold 15px system-ui';ctx.fillStyle='rgba(0,0,0,.55)';
+  const w=ctx.measureText(p.name).width+12;ctx.beginPath();ctx.roundRect(p.x-w/2,p.y-42,w,21,7);ctx.fill();
+  ctx.fillStyle='#fff';ctx.fillText(p.name,p.x,p.y-27);
+}
+function confetti(x,y){const cols=['#ffd23f','#ff5d5d','#4dd2ff','#7dff6a','#ff6ae0'];
+  for(let i=0;i<130;i++)particles.push({x,y,vx:(Math.random()-.5)*13,vy:-Math.random()*11-3,life:70+Math.random()*40,c:cols[i%5]});}
+
+function setBoard(rows){const b=document.getElementById('board');
+  b.innerHTML=rows&&rows.length?rows.map((r,i)=>`<div><span>${i+1}. ${r.name}</span><span>🏆 ${r.wins} · 🕳 ${r.digs}</span></div>`).join(''):'<p>No diggers yet. Be the first.</p>';}
+function applyState(s){
+  holes=s.holes||[];startedAt=s.startedAt;winner=s.winner;
+  document.getElementById('online').textContent=s.online;
+  document.getElementById('round').textContent=s.round;
+  document.getElementById('digs').textContent=holes.length;
+  document.getElementById('clue').textContent=s.clue||'';
+  setBoard(s.leaderboard);
+  players=new Map((s.players||[]).map(p=>[p.id,p]));
+  if(s.sponsor){document.getElementById('sponsor').innerHTML=`🏆 This chest is sponsored by <b>${s.sponsor.name}</b>${s.sponsor.prize?` — prize: <b>${s.sponsor.prize}</b>`:''}. First shovel on it wins.`;
+    document.getElementById('prizeText').textContent=`This round is sponsored by ${s.sponsor.name}. Prize and payout terms are as announced by the sponsor before the round.`;}
+  if(!s.winner){document.getElementById('winBanner').style.display='none';chestReveal=null;}
+}
+async function refreshBoard(){try{const s=await(await fetch('/api/state')).json();setBoard(s.leaderboard);
+  document.getElementById('online').textContent=s.online;}catch(e){}}
+setInterval(refreshBoard,15000);
+setInterval(()=>{const s=Math.max(0,Math.floor((Date.now()-startedAt)/1000));
+  document.getElementById('timer').textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0');},500);
+
+const es=new EventSource('/api/events');
+es.addEventListener('init',e=>applyState(JSON.parse(e.data)));
+es.addEventListener('round',e=>{applyState(JSON.parse(e.data));
+  document.getElementById('heatLabel').textContent='New chest buried! Dig anywhere — follow the meter.';
+  document.getElementById('heatFill').style.width='100%';});
+es.addEventListener('dig',e=>{const d=JSON.parse(e.data);holes.push(d.hole);
+  document.getElementById('digs').textContent=holes.length;document.getElementById('online').textContent=d.online;});
+es.addEventListener('player',e=>{const p=JSON.parse(e.data);if(!me||p.id!==me.id)players.set(p.id,p);});
+es.addEventListener('gone',e=>players.delete(JSON.parse(e.data).id));
+es.addEventListener('online',e=>document.getElementById('online').textContent=JSON.parse(e.data).online);
+es.addEventListener('clue',e=>document.getElementById('clue').textContent=JSON.parse(e.data).clue);
+es.addEventListener('win',e=>{const d=JSON.parse(e.data);winner=d.winner;chestReveal=d.winner.chest;setBoard(d.leaderboard);
+  const b=document.getElementById('winBanner');
+  b.innerHTML=`🏆 ${d.winner.name} found the chest in ${d.winner.seconds}s after ${d.winner.digs} holes!<br><span style="font-size:.62em;font-weight:700">Next chest buries itself in a few seconds… share your win!</span>`;
+  b.style.display='block';confetti(d.winner.chest.x,d.winner.chest.y);});
+
+async function join(){
+  const name=document.getElementById('nameInput').value.trim()||('Digger'+Math.floor(Math.random()*900+100));
+  const r=await fetch('/api/join',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name})});
+  const d=await r.json();me={id:d.id,name:d.name,x:d.x,y:d.y,color:d.color};
+  applyState(d.state);document.getElementById('join').style.display='none';
+}
+document.getElementById('joinBtn').onclick=join;
+document.getElementById('nameInput').addEventListener('keydown',e=>{if(e.key==='Enter')join();});
+addEventListener('beforeunload',()=>{if(me)navigator.sendBeacon('/api/leave',JSON.stringify({id:me.id}));});
+
+async function dig(x,y){
+  if(!me||winner)return;const now=Date.now();if(now-lastDigAt<1150)return;lastDigAt=now;
+  try{const r=await fetch('/api/dig',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({id:me.id,x:Math.round(x),y:Math.round(y)})});const d=await r.json();
+    if(d.error){document.getElementById('heatLabel').textContent='⚠️ '+d.error;return;}
+    document.getElementById('heatFill').style.width=(100-d.heat)+'%';
+    document.getElementById('heatLabel').textContent=d.win?'🏆 YOU FOUND THE CHEST!':`${d.label} — meter ${d.heat}/100`;
+    if(d.win)confetti(x,y);
+  }catch(e){}
+}
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;
+  if(e.code==='Space'){e.preventDefault();if(me)dig(me.x,me.y);}});
+addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+cv.addEventListener('pointerdown',e=>{if(!me)return;const r=cv.getBoundingClientRect();
+  const x=(e.clientX-r.left)/r.width*W,y=(e.clientY-r.top)/r.height*H;
+  if(Math.hypot(x-me.x,y-me.y)<=90)dig(x,y);else{me.tx=x;me.ty=y;}});
+document.getElementById('digBtn').addEventListener('pointerdown',e=>{e.preventDefault();if(me)dig(me.x,me.y);});
+// joystick
+const stick=document.getElementById('stick'),nub=document.getElementById('nub');let stickId=null;
+stick.addEventListener('pointerdown',e=>{stickId=e.pointerId;stick.setPointerCapture(stickId);moveStick(e);});
+stick.addEventListener('pointermove',e=>{if(e.pointerId===stickId)moveStick(e);});
+const endStick=()=>{stickId=null;joy={x:0,y:0};nub.style.left='34px';nub.style.top='34px';};
+stick.addEventListener('pointerup',endStick);stick.addEventListener('pointercancel',endStick);
+function moveStick(e){const r=stick.getBoundingClientRect();let dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2);
+  const m=Math.hypot(dx,dy),max=r.width/2-8;if(m>max){dx*=max/m;dy*=max/m;}
+  joy={x:dx/max,y:dy/max};nub.style.left=(34+dx)+'px';nub.style.top=(34+dy)+'px';}
+
+setInterval(()=>{
+  if(!me)return;let dx=joy.x,dy=joy.y;
+  if(keys['a']||keys['arrowleft'])dx-=1;if(keys['d']||keys['arrowright'])dx+=1;
+  if(keys['w']||keys['arrowup'])dy-=1;if(keys['s']||keys['arrowdown'])dy+=1;
+  if((dx||dy)&&me.tx!==undefined){delete me.tx;delete me.ty;}
+  if(me.tx!==undefined){const ddx=me.tx-me.x,ddy=me.ty-me.y,m=Math.hypot(ddx,ddy);
+    if(m<8){delete me.tx;delete me.ty;}else{dx=ddx/m;dy=ddy/m;}}
+  if(!dx&&!dy)return;const m=Math.hypot(dx,dy)||1,speed=5.2;
+  const nx=me.x+dx/m*speed,ny=me.y+dy/m*speed;
+  const ex=(nx-CX)/(RX-14),ey=(ny-CY)/(RY-14);
+  if(ex*ex+ey*ey<=1){me.x=nx;me.y=ny;}
+  const now=Date.now();
+  if(now-lastPosSent>220){lastPosSent=now;
+    fetch('/api/pos',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({id:me.id,x:Math.round(me.x),y:Math.round(me.y)})}).catch(()=>{});}
+},33);
+
+// share
+const url=location.href.split('?')[0];
+const text='⛏️ Shovel Panic: one island, one buried chest, everyone digging at the same time. Warm/cold meter + clues, winner every few minutes. Free, no sign-up — come dig:';
+document.getElementById('shareX').href='https://twitter.com/intent/tweet?text='+encodeURIComponent(text+' '+url);
+document.getElementById('shareWa').href='https://wa.me/?text='+encodeURIComponent(text+' '+url);
+document.getElementById('shareTg').href='https://t.me/share/url?url='+encodeURIComponent(url)+'&text='+encodeURIComponent(text);
+document.getElementById('copyBtn').onclick=async e=>{try{await navigator.clipboard.writeText(url);
+  e.target.textContent='Copied!';setTimeout(()=>e.target.textContent='Copy link',1600);}catch(_){prompt('Copy this link:',url);}};
+draw();
+</script>
+</body>
+</html>
