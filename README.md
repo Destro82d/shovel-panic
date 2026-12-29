@@ -4,7 +4,7 @@
 
 Free multiplayer treasure hunt in your browser. Every hole is visible to everyone, a warm/cold meter tells you how close your shovel is, and a new clue drops every ~minute — so rounds end in minutes, not hours. First shovel on the chest wins the round, then a new chest buries itself.
 
-- **Play:** LIVE_URL_PLACEHOLDER
+- **Play:** https://shovel-panic-production.up.railway.app
 - **Code:** https://github.com/Destro82d/shovel-panic
 
 ## How to play
